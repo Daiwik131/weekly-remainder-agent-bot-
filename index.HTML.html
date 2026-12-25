@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weekly AI Reminder</title>
+<style>
+:root{--ink:#20243a;--muted:#707792;--line:#e7e9f2;--purple:#6558e8;--bg:#f5f6fc;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#f1efff,#f7f9ff 55%,#eef8ff);font-family:Inter,Segoe UI,Arial,sans-serif;color:var(--ink);padding:28px}
+.wrap{max-width:1100px;margin:auto}.hero{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:22px}
+h1{font-size:clamp(27px,4vw,38px);margin:0 0 7px}.sub{color:var(--muted);margin:0;line-height:1.5}
+.pill{background:#e8e5ff;color:#5145c7;padding:9px 13px;border-radius:30px;font-weight:700;font-size:13px;white-space:nowrap}
+.panel{background:var(--white);border:1px solid #ececf5;border-radius:20px;padding:22px;box-shadow:0 12px 35px #3332;margin-bottom:18px}
+label{font-size:13px;font-weight:700;color:#555d78;display:block;margin-bottom:7px}
+input{width:100%;padding:11px 12px;border:1px solid #dfe2ee;border-radius:10px;font:inherit;color:var(--ink);background:#fff;min-width:0}
+input:focus{outline:2px solid #c9c4ff;border-color:var(--purple)}
+.emailrow{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end}
+.hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.45}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:separate;border-spacing:0;min-width:760px}
+th{background:#f4f3ff;color:#5145c7;text-align:left;font-size:13px;padding:13px 10px}
+th:first-child{border-radius:12px 0 0 12px}th:last-child{border-radius:0 12px 12px 0}
+td{padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td:first-child{font-weight:750;width:110px;padding-left:12px}
+.daydot{display:inline-flex;width:9px;height:9px;background:#8a7df1;border-radius:50%;margin-right:7px}
+.slot{display:grid;grid-template-columns:minmax(150px,1fr) 112px;gap:8px}
+.slot input{padding:9px 10px;font-size:13px}
+.slothead{font-size:11px;color:#9298ad;text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+button{border:0;border-radius:11px;padding:12px 16px;font-weight:750;font-size:14px;cursor:pointer}
+.primary{background:var(--purple);color:white}.secondary{background:#efeff8;color:#454b65}.danger{background:#fff0f1;color:#b53c51}
+button:hover{filter:brightness(.97);transform:translateY(-1px)}
+.status{margin-top:13px;font-size:13px;color:#4e5874;min-height:18px}
+.footer{font-size:12px;color:var(--muted);line-height:1.55;margin:16px 3px}
+@media(max-width:650px){body{padding:15px}.hero{align-items:flex-start;flex-direction:column}.panel{padding:15px}.emailrow{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div><h1>✨ Weekly AI Reminder</h1><p class="sub">Plan your week, add up to three reminders each day, and keep your schedule organised.</p></div>
+    <div class="pill">YOUR WEEK • 3 SLOTS / DAY</div>
+  </header>
+
+  <section class="panel">
+    <div class="emailrow">
+      <div><label for="email">Gmail address for your reminder plan</label><input id="email" type="email" placeholder="you@gmail.com" autocomplete="email"></div>
+      <button class="secondary" id="saveEmail">Save email</button>
+    </div>
+    <p class="hint">Enter your Gmail address only. Never enter your Gmail password here. This standalone file does not sign in to Gmail or send emails.</p>
+  </section>
+
+  <section class="panel">
+    <h2 style="margin:0 0 5px;font-size:20px">Your weekly timetable</h2>
+    <p class="sub" style="font-size:13px;margin-bottom:17px">Enter an activity and the time you want to be reminded. Leave unused slots blank.</p>
+    <div class="table-wrap">
+      <table aria-label="Weekly reminder timetable">
+        <thead><tr><th>Day</th><th>Reminder 1 · Activity / Time</th><th>Reminder 2 · Activity / Time</th><th>Reminder 3 · Activity / Time</th></tr></thead>
+        <tbody id="schedule"></tbody>
+      </table>
+    </div>
+    <div class="actions">
+      <button class="primary" id="save">Save weekly plan</button>
+      <button class="secondary" id="calendar">Add to calendar (.ics)</button>
+      <button class="secondary" id="notify">Enable browser notifications</button>
+      <button class="danger" id="clear">Clear all</button>
+    </div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+  </section>
+  <p class="footer">How reminders work: your saved plan remains in this browser until you edit or clear it. Browser notifications repeat every week while this page is open and notifications are allowed. For reminders that continue when this page is closed, download the .ics file and import it into Google Calendar; its events repeat weekly. After changing your timetable, export and import the updated calendar file. This page does not automatically sync changes or send Gmail messages.</p>
+</div>
+<script>
+const days = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const tbody = document.getElementById("schedule");
+const statusEl = document.getElementById("status");
+const fields = [];
+days.forEach((day, d) => {
+  const tr = document.createElement("tr");
+  const dayCell = document.createElement("td");
+  dayCell.innerHTML = '<span class="daydot"></span>' + day;
+  tr.appendChild(dayCell);
+  for(let s=0;s<3;s++){
+    const td=document.createElement("td");
+    const box=document.createElement("div"); box.className="slot";
+    const activity=document.createElement("input");
+    activity.type="text"; activity.maxLength=90; activity.placeholder="What do you need to do?";
+    activity.setAttribute("aria-label",`${day} reminder ${s+1} activity`);
+    const time=document.createElement("input");
+    time.type="time"; time.setAttribute("aria-label",`${day} reminder ${s+1} time`);
+    box.append(activity,time); td.appendChild(box); tr.appendChild(td);
+    fields.push({day,activity,time});
+  }
+  tbody.appendChild(tr);
+});
+const email=document.getElementById("email");
+function setStatus(msg){statusEl.textContent=msg}
+function readPlan(){return {email:email.value.trim(),items:fields.map(f=>({day:f.day,activity:f.activity.value.trim(),time:f.time.value}))}}
+function savePlan(){
+  const plan=readPlan();
+  if(plan.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(plan.email)){setStatus("Please enter a valid email address.");return false}
+  localStorage.setItem("weeklyReminderPlan",JSON.stringify(plan));
+  setStatus("Your weekly plan has been saved in this browser. It stays saved until you edit or clear it.");
+  return true;
+}
+function loadPlan(){
+  try{
+    const p=JSON.parse(localStorage.getItem("weeklyReminderPlan")||"null");
+    if(!p)return;
+    email.value=p.email||"";
+    fields.forEach((f,i)=>{const x=p.items?.[i];if(x){f.activity.value=x.activity||"";f.time.value=x.time||""}});
+  }catch(e){setStatus("Could not load the saved plan.")}
+}
+document.getElementById("save").addEventListener("click",savePlan);
+document.getElementById("saveEmail").addEventListener("click",()=>{if(savePlan())setStatus("Gmail address saved with your plan.")});
+document.getElementById("clear").addEventListener("click",()=>{
+  if(!confirm("Clear every reminder and the saved Gmail address?"))return;
+  fields.forEach(f=>{f.activity.value="";f.time.value=""});email.value="";
+  localStorage.removeItem("weeklyReminderPlan");setStatus("All reminders cleared.");
+});
+function escapeICS(s){return s.replace(/\\/g,"\\\\").replace(/\n/g,"\\n").replace(/,/g,"\\,").replace(/;/g,"\\;")}
+function nextDate(dayName,time){
+  const now=new Date(), target=days.indexOf(dayName), result=new Date(now);
+  const diff=(target-now.getDay()+6)%7; // Monday-based offset
+  result.setDate(now.getDate()+diff);
+  const [h,m]=time.split(":").map(Number);result.setHours(h,m,0,0);
+  if(result<=now)result.setDate(result.getDate()+7);
+  return result;
+}
+function toICSDate(d){return d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"T"+String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+"00"}
+document.getElementById("calendar").addEventListener("click",()=>{
+  if(!savePlan())return;
+  const plan=readPlan(), entries=plan.items.filter(x=>x.activity&&x.time);
+  if(!entries.length){setStatus("Add at least one activity and time before exporting.");return}
+  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Weekly AI Reminder//EN","CALSCALE:GREGORIAN"];
+  entries.forEach((x,i)=>{
+    const start=nextDate(x.day,x.time),end=new Date(start.getTime()+30*60000);
+    lines.push("BEGIN:VEVENT","UID:weekly-reminder-"+i+"-"+Date.now()+"@local","DTSTAMP:"+toICSDate(new Date()),"DTSTART:"+toICSDate(start),"DTEND:"+toICSDate(end),"RRULE:FREQ=WEEKLY","SUMMARY:"+escapeICS(x.activity),"DESCRIPTION:"+escapeICS("Weekly reminder created in Weekly AI Reminder."),"END:VEVENT");
+  });
+  lines.push("END:VCALENDAR");
+  const blob=new Blob([lines.join("\r\n")],{type:"text/calendar;charset=utf-8"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="weekly-reminders.ics";a.click();URL.revokeObjectURL(url);
+  setStatus("Calendar file downloaded. Open/import weekly-reminders.ics in your calendar app.");
+});
+document.getElementById("notify").addEventListener("click",async()=>{
+  if(!("Notification" in window)){setStatus("This browser does not support notifications.");return}
+  const permission=await Notification.requestPermission();
+  setStatus(permission==="granted"?"Notifications enabled. Keep this page open for reminders.": "Notification permission was not granted.");
+});
+function checkReminders(){
+  if(!("Notification" in window)||Notification.permission!=="granted")return;
+  const now=new Date(),day=days[(now.getDay()+6)%7],hh=String(now.getHours()).padStart(2,"0"),mm=String(now.getMinutes()).padStart(2,"0");
+  const dateKey=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+  fields.forEach(f=>{
+    if(f.day===day&&f.time.value===hh+":"+mm&&f.activity.value.trim()){
+      // A fresh key for each calendar date allows the same weekly reminder to fire again next week.
+      const sentKey="weeklyReminderSent-"+dateKey+"-"+f.time.value+"-"+f.activity.value.trim();
+      if(!sessionStorage.getItem(sentKey)){new Notification("⏰ Weekly reminder",{body:f.activity.value.trim()});sessionStorage.setItem(sentKey,"1")}
+    }
+  });
+}
+loadPlan();
+setInterval(checkReminders,15000);
+</script>
+</body>
+</html>
